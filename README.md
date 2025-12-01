@@ -1,1 +1,88 @@
-# Phone-call-assistant
+# Phone Call Assistant
+
+Ce projet implémente un assistant téléphonique en temps réel, intégrant la reconnaissance vocale (ASR), un modèle de langage (LLM) et la synthèse vocale (TTS). Il dispose d'un backend FastAPI pour l'orchestration, le stockage des données et une interface de supervision.
+
+## Prérequis
+
+Assurez-vous d'avoir les outils suivants installés sur votre système :
+
+*   **Python 3.10+** (l'environnement de développement recommandé est 3.11 ou 3.12, une version très récente comme 3.14 peut causer des problèmes de compatibilité avec certaines bibliothèques comme `pydub`).
+*   **Git**
+*   **Homebrew** (macOS) pour `portaudio` et `ffmpeg`.
+
+## Configuration des Modèles et Services
+
+### 1. Ollama (LLM)
+
+Le backend utilise Ollama pour le modèle de langage. Vous devez avoir Ollama installé et en cours d'exécution.
+
+*   **Installation d'Ollama :** Suivez les instructions sur [ollama.ai](https://ollama.ai/).
+*   **Téléchargement du modèle :**
+    ```bash
+    ollama run llama3.2:3b
+    ```
+    Ollama doit tourner en arrière-plan (`ollama serve`) pour que le LLM soit accessible.
+
+### 2. Modèle Vosk (ASR)
+
+Le modèle de reconnaissance vocale français doit être présent.
+
+*   **Téléchargement et installation :**
+    ```bash
+    mkdir -p models
+    cd models
+    curl -LO https://alphacephei.com/vosk/models/vosk-model-small-fr-0.22.zip
+    unzip vosk-model-small-fr-0.22.zip
+    mv vosk-model-small-fr-0.22 vosk-model-small-fr
+    rm vosk-model-small-fr-0.22.zip
+    cd ..
+    ```
+
+## Installation
+
+1.  **Créer et activer un environnement virtuel Python :**
+    ```bash
+    python3 -m venv .venv
+    source .venv/bin/activate
+    ```
+
+2.  **Installer les dépendances système :**
+    *   **PortAudio** (pour `pyaudio` sur macOS) :
+        ```bash
+        brew install portaudio
+        ```
+    *   **FFmpeg** (pour le traitement audio par `pydub`) :
+        ```bash
+        brew install ffmpeg
+        ```
+
+3.  **Installer les dépendances Python :**
+    ```bash
+    pip install -r requirements.txt
+    pip install -r client/requirements.txt
+    ```
+
+## Exécution
+
+1.  **Lancer le Backend :**
+    Assurez-vous qu'Ollama est en cours d'exécution.
+    ```bash
+    ./start.sh
+    ```
+    Le backend FastAPI sera accessible sur `http://localhost:8000`.
+
+    *   **Dashboard de supervision :** `http://localhost:8000/dashboard`
+    *   **Documentation de l'API :** `http://localhost:8000/docs`
+
+2.  **Lancer le Client de Test (Optionnel) :**
+    Pour tester le flux audio bidirectionnel (micro -> serveur -> haut-parleurs) :
+    ```bash
+    python client/client.py
+    ```
+    Parlez dans votre micro une fois le client connecté.
+
+## En cas de soucis
+
+*   Si le serveur affiche "AI backend unavailable", vérifiez que Vosk est installé correctement et qu'Ollama tourne avec le bon modèle.
+*   En cas d'erreurs liées à l'audio, assurez-vous que `portaudio` et `ffmpeg` sont bien installés et accessibles dans votre PATH.
+*   Si vous rencontrez des problèmes avec `pydub` ou `pyaudio`, vérifiez votre version de Python. Une version 3.13 ou ultérieure peut nécessiter des ajustements spécifiques ou l'utilisation de `audioop-lts`.

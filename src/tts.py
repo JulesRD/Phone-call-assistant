@@ -24,7 +24,12 @@ class LocalTTS:
         # pyttsx3 can save audio by directing to file through engine.save_to_file
         self.engine.save_to_file(text, tmp)
         self.engine.runAndWait()
-        seg = AudioSegment.from_wav(tmp).set_frame_rate(self.sample_rate).set_channels(1)
+        try:
+            # macOS saves as AIFF/AIFC sometimes despite extension
+            seg = AudioSegment.from_file(tmp).set_frame_rate(self.sample_rate).set_channels(1)
+        except Exception:
+             # Fallback or re-raise
+             raise
         out = io.BytesIO()
         seg.export(out, format="wav")
         out.seek(0)

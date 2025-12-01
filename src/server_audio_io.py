@@ -6,9 +6,9 @@
 import asyncio
 import websockets
 import json
-from asr import VoskASR
-from llm import LocalLLM, build_prompt
-from tts import LocalTTS
+from .asr import VoskASR
+from .llm import LocalLLM, build_prompt
+from .tts import LocalTTS
 
 # queues per connection
 class ConnectionState:

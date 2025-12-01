@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phone Assistant Dashboard</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .container { display: flex; gap: 20px; }
+        .list { flex: 1; }
+        .details { flex: 1; border-left: 1px solid #ccc; padding-left: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Call Supervision Dashboard</h1>
+    <div class="container">
+        <div class="list">
+            <h2>Recent Sessions</h2>
+            <button onclick="fetchSessions()">Refresh</button>
+            <table id="sessionsTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Start Time</th>
+                        <th>Client</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div class="details">
+            <h2>Session Transcript</h2>
+            <div id="transcript">Select a session to view transcript.</div>
+        </div>
+    </div>
+
+    <script>
+        async function fetchSessions() {
+            const res = await fetch('/sessions');
+            const sessions = await res.json();
+            const tbody = document.querySelector('#sessionsTable tbody');
+            tbody.innerHTML = '';
+            sessions.forEach(s => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${s.id.substring(0, 8)}...</td>
+                    <td>${new Date(s.start_time).toLocaleString()}</td>
+                    <td>${s.client_id || 'N/A'}</td>
+                    <td><button onclick="viewSession('${s.id}')">View</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function viewSession(id) {
+            const res = await fetch(`/sessions/${id}`);
+            const session = await res.json();
+            const div = document.getElementById('transcript');
+            div.innerHTML = `<h3>Session ${id}</h3>`;
+            if (session.logs && session.logs.length > 0) {
+                const ul = document.createElement('ul');
+                session.logs.forEach(log => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<strong>${log.role}</strong> (${new Date(log.timestamp).toLocaleTimeString()}): ${log.content}`;
+                    ul.appendChild(li);
+                });
+                div.appendChild(ul);
+            } else {
+                div.innerHTML += '<p>No logs found.</p>';
+            }
+        }
+
+        fetchSessions();
+    </script>
+</body>
+</html>
