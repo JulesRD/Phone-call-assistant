@@ -4,4 +4,17 @@ gpt4all
 pydub
 pyttsx3
 websockets
-transformersaudioop-lts
+uvicorn
+fastapi
+sqlalchemy
+#transformersaudioop-lts
+
+# LiveKit SDK for WebRTC audio streaming
+livekit>=0.17.0
+livekit-api>=0.7.0
+
+# Additional dependencies for LiveKit agent
+python-dotenv>=1.0.0
+numpy>=1.24.0
+aiohttp>=3.9.0
+scipy>=1.11.0

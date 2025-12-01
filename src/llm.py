@@ -124,8 +124,14 @@ def build_prompt(context_history, user_text):
     Construit le prompt simple (tu peux l'adapter selon ton format de system / user / assistant).
     context_history : list of (role, text), par ex. [("System","..."),("User","...")]
     """
-    prompt = ""
+    # System prompt to ensure French responses
+    system_prompt = """Tu es un assistant téléphonique virtuel francophone. Tu réponds TOUJOURS en français.
+Tu es poli, concis et serviable. Tes réponses doivent être courtes et naturelles pour une conversation vocale.
+Ne fais pas de listes à puces. Réponds de manière conversationnelle."""
+
+    prompt = f"System: {system_prompt}\n"
     for role, txt in context_history:
-        prompt += f"{role}: {txt}\n"
+        if role != "System":  # Skip any existing system prompts
+            prompt += f"{role}: {txt}\n"
     prompt += f"User: {user_text}\nAssistant:"
     return prompt

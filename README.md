@@ -81,8 +81,85 @@ Le modèle de reconnaissance vocale français doit être présent.
     ```
     Parlez dans votre micro une fois le client connecté.
 
+## LiveKit Integration (WebRTC Audio)
+
+Le projet supporte désormais les appels audio en temps réel via WebRTC grâce à LiveKit.
+
+### Configuration LiveKit
+
+1.  **Créer un fichier `.env`** à la racine du projet (utilisez `.env.example` comme modèle) :
+    ```bash
+    cp .env.example .env
+    ```
+
+2.  **Configurer les variables d'environnement** dans `.env` :
+    ```
+    LIVEKIT_URL=wss://your-livekit-server.livekit.cloud
+    LIVEKIT_API_KEY=your_api_key
+    LIVEKIT_API_SECRET=your_api_secret
+    ```
+    
+    Vous pouvez obtenir des credentials gratuits sur [LiveKit Cloud](https://cloud.livekit.io/).
+
+### Démarrage avec LiveKit
+
+1.  **Lancer le backend FastAPI** (comme d'habitude) :
+    ```bash
+    ./start.sh
+    ```
+
+2.  **Lancer l'agent LiveKit** dans un autre terminal :
+    ```bash
+    source .venv/bin/activate
+    python run_livekit_agent.py dev
+    ```
+    
+    Options disponibles :
+    - `dev` : Mode développement avec rechargement automatique
+    - `start` : Mode production
+    - `connect` : Connexion directe à une room spécifique
+
+3.  **Accéder au client web LiveKit** :
+    Ouvrez `http://localhost:8000/static/livekit.html` dans votre navigateur.
+    
+    - Entrez un nom de room et un nom d'utilisateur
+    - Cliquez sur "Connect"
+    - Utilisez le bouton microphone pour parler
+
+### API LiveKit
+
+Les endpoints suivants sont disponibles :
+
+- `POST /livekit/token` : Génère un token d'accès pour rejoindre une room
+- `GET /livekit/rooms` : Liste toutes les rooms actives
+- `DELETE /livekit/rooms/{room_name}` : Supprime une room
+
+### Architecture LiveKit
+
+```
+┌─────────────────┐    WebRTC    ┌─────────────────┐
+│  Client Web     │◄────────────►│  LiveKit Cloud  │
+│  (livekit.html) │              │  Server         │
+└─────────────────┘              └────────┬────────┘
+                                          │
+                                          │ WebSocket
+                                          ▼
+                                 ┌─────────────────┐
+                                 │  LiveKit Agent  │
+                                 │  (Python)       │
+                                 └────────┬────────┘
+                                          │
+                    ┌─────────────────────┼─────────────────────┐
+                    ▼                     ▼                     ▼
+           ┌───────────────┐    ┌───────────────┐    ┌───────────────┐
+           │   Vosk ASR    │    │  Ollama LLM   │    │  pyttsx3 TTS  │
+           │   (French)    │    │  (llama3.2)   │    │               │
+           └───────────────┘    └───────────────┘    └───────────────┘
+```
+
 ## En cas de soucis
 
 *   Si le serveur affiche "AI backend unavailable", vérifiez que Vosk est installé correctement et qu'Ollama tourne avec le bon modèle.
 *   En cas d'erreurs liées à l'audio, assurez-vous que `portaudio` et `ffmpeg` sont bien installés et accessibles dans votre PATH.
 *   Si vous rencontrez des problèmes avec `pydub` ou `pyaudio`, vérifiez votre version de Python. Une version 3.13 ou ultérieure peut nécessiter des ajustements spécifiques ou l'utilisation de `audioop-lts`.
+*   **LiveKit** : Si l'agent ne se connecte pas, vérifiez vos credentials dans `.env` et que le serveur LiveKit est accessible.

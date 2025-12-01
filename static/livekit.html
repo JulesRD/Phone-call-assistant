@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phone Assistant - LiveKit Call</title>
+    <!-- Load LiveKit SDK first from jsdelivr (more reliable than unpkg) -->
+    <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f9fafb;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container { max-width: 600px; width: 100%; }
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 32px;
+        }
+        h1 { font-size: 1.875rem; text-align: center; margin-bottom: 8px; }
+        .subtitle { text-align: center; color: #6b7280; margin-bottom: 24px; }
+        .status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 16px;
+            background: #fef3c7;
+            border-radius: 8px;
+            margin-bottom: 24px;
+        }
+        .status.connected { background: #dcfce7; }
+        .status.error { background: #fee2e2; }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #f59e0b;
+        }
+        .status.connected .status-dot { background: #22c55e; }
+        .status.error .status-dot { background: #ef4444; }
+        .form-group { margin-bottom: 16px; }
+        label { display: block; font-weight: 500; margin-bottom: 6px; }
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        .buttons { display: flex; gap: 12px; margin-top: 24px; }
+        button {
+            flex: 1;
+            padding: 14px 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-primary { background: #4f46e5; color: white; }
+        .btn-primary:hover:not(:disabled) { background: #4338ca; }
+        .btn-danger { background: #ef4444; color: white; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .hidden { display: none !important; }
+        .info-panel {
+            background: #f1f5f9;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            font-size: 0.875rem;
+        }
+        .info-label { color: #6b7280; }
+        .info-value { font-weight: 500; font-family: monospace; }
+        .logs {
+            margin-top: 24px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            max-height: 250px;
+            overflow-y: auto;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            font-family: monospace;
+            font-size: 0.75rem;
+        }
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        .log-item { padding: 6px 12px; border-bottom: 1px solid #333; }
+        .log-item:last-child { border-bottom: none; }
+        .log-item.error { color: #f87171; }
+        .log-item.success { color: #4ade80; }
+        .log-item.info { color: #60a5fa; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>📞 Phone Assistant</h1>
+            <p class="subtitle">Real-time voice call with AI assistant</p>
+
+            <div id="status" class="status">
+                <span class="status-dot"></span>
+                <span id="statusText">Initializing...</span>
+            </div>
+
+            <div class="form-group">
+                <label>Room Name</label>
+                <input type="text" id="roomName" value="phone-assistant">
+            </div>
+
+            <div class="form-group">
+                <label>Your Name (optional)</label>
+                <input type="text" id="userName" placeholder="Enter your name">
+            </div>
+
+            <div class="buttons">
+                <button id="connectBtn" class="btn-primary" disabled>
+                    🎤 <span id="connectBtnText">Start Call</span>
+                </button>
+                <button id="muteBtn" class="btn-primary hidden">
+                    <span id="muteIcon">🔊</span> <span id="muteBtnText">Mute</span>
+                </button>
+            </div>
+
+            <div id="connectionInfo" class="info-panel hidden">
+                <div class="info-row">
+                    <span class="info-label">Room:</span>
+                    <span class="info-value" id="infoRoom">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Identity:</span>
+                    <span class="info-value" id="infoIdentity">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Participants:</span>
+                    <span class="info-value" id="infoParticipants">0</span>
+                </div>
+            </div>
+
+            <div style="margin-top: 24px;">
+                <div class="log-header">
+                    <span>Debug Log</span>
+                    <button onclick="document.getElementById('logs').innerHTML=''" style="font-size: 0.75rem; padding: 4px 8px;">Clear</button>
+                </div>
+                <div id="logs" class="logs"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Logging
+        function log(msg, type) {
+            var logs = document.getElementById('logs');
+            var div = document.createElement('div');
+            div.className = 'log-item ' + (type || 'info');
+            div.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+            logs.appendChild(div);
+            logs.scrollTop = logs.scrollHeight;
+            console.log('[' + (type || 'info') + '] ' + msg);
+        }
+
+        // Check SDK
+        var LK = window.LivekitClient;
+        if (!LK) {
+            log('LiveKit SDK failed to load!', 'error');
+            document.getElementById('statusText').textContent = 'SDK Load Failed';
+            document.getElementById('status').classList.add('error');
+        } else {
+            log('LiveKit SDK loaded', 'success');
+        }
+
+        // State
+        var room = null;
+        var connected = false;
+        var muted = false;
+
+        // Elements
+        var connectBtn = document.getElementById('connectBtn');
+        var muteBtn = document.getElementById('muteBtn');
+        var statusEl = document.getElementById('status');
+        var statusText = document.getElementById('statusText');
+
+        function setStatus(type, text) {
+            statusEl.className = 'status';
+            if (type === 'connected') statusEl.classList.add('connected');
+            if (type === 'error') statusEl.classList.add('error');
+            statusText.textContent = text;
+        }
+
+        // Check backend
+        async function checkBackend() {
+            try {
+                log('Checking backend...');
+                var res = await fetch('/livekit/status');
+                var data = await res.json();
+                log('Backend status: ' + JSON.stringify(data));
+                
+                if (data.available) {
+                    setStatus('ready', 'Ready to connect');
+                    connectBtn.disabled = false;
+                    log('Ready!', 'success');
+                } else {
+                    setStatus('error', data.message || 'Not available');
+                    log('Backend not available: ' + data.message, 'error');
+                }
+            } catch (e) {
+                log('Backend error: ' + e.message, 'error');
+                setStatus('error', 'Cannot reach server');
+            }
+        }
+
+        // Connect
+        connectBtn.onclick = async function() {
+            if (connected) {
+                await disconnect();
+            } else {
+                await connect();
+            }
+        };
+
+        async function connect() {
+            if (!LK) {
+                log('SDK not loaded', 'error');
+                return;
+            }
+
+            var roomName = document.getElementById('roomName').value || 'phone-assistant';
+            var userName = document.getElementById('userName').value || undefined;
+
+            log('Connecting to ' + roomName + '...');
+            setStatus('connecting', 'Connecting...');
+            connectBtn.disabled = true;
+
+            try {
+                // Get token
+                log('Getting token...');
+                var res = await fetch('/livekit/token', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({room_name: roomName, name: userName})
+                });
+
+                if (!res.ok) {
+                    var err = await res.json();
+                    throw new Error(err.detail || 'Token failed');
+                }
+
+                var token = await res.json();
+                log('Got token for ' + token.identity, 'success');
+
+                // Create room
+                log('Creating room...');
+                room = new LK.Room({adaptiveStream: true, dynacast: true});
+
+                // Events
+                room.on(LK.RoomEvent.Connected, function() {
+                    log('Room connected!', 'success');
+                });
+
+                room.on(LK.RoomEvent.Disconnected, function(reason) {
+                    log('Disconnected: ' + reason);
+                    disconnect();
+                });
+
+                room.on(LK.RoomEvent.ParticipantConnected, function(p) {
+                    log('Joined: ' + p.identity, 'success');
+                    updateCount();
+                });
+
+                room.on(LK.RoomEvent.ParticipantDisconnected, function(p) {
+                    log('Left: ' + p.identity);
+                    updateCount();
+                });
+
+                room.on(LK.RoomEvent.TrackSubscribed, function(track, pub, participant) {
+                    log('Track: ' + track.kind + ' from ' + participant.identity, 'success');
+                    if (track.kind === LK.Track.Kind.Audio) {
+                        var el = track.attach();
+                        document.body.appendChild(el);
+                        log('Audio attached', 'success');
+                    }
+                });
+
+                room.on(LK.RoomEvent.TrackUnsubscribed, function(track) {
+                    track.detach().forEach(function(e) { e.remove(); });
+                });
+
+                room.on(LK.RoomEvent.MediaDevicesError, function(e) {
+                    log('Media error: ' + e.message, 'error');
+                });
+
+                // Connect
+                log('Connecting to ' + token.livekit_url);
+                await room.connect(token.livekit_url, token.token);
+                log('Connected!', 'success');
+
+                // Enable mic
+                log('Enabling microphone...');
+                await room.localParticipant.setMicrophoneEnabled(true);
+                log('Microphone on', 'success');
+
+                // Update UI
+                connected = true;
+                setStatus('connected', 'Connected');
+                document.getElementById('connectBtnText').textContent = 'End Call';
+                connectBtn.classList.remove('btn-primary');
+                connectBtn.classList.add('btn-danger');
+                muteBtn.classList.remove('hidden');
+                document.getElementById('connectionInfo').classList.remove('hidden');
+                document.getElementById('infoRoom').textContent = token.room_name;
+                document.getElementById('infoIdentity').textContent = token.identity;
+                updateCount();
+
+            } catch (e) {
+                log('Error: ' + e.message, 'error');
+                setStatus('error', e.message);
+            }
+            connectBtn.disabled = false;
+        }
+
+        async function disconnect() {
+            log('Disconnecting...');
+            if (room) {
+                await room.disconnect();
+                room = null;
+            }
+            connected = false;
+            muted = false;
+            setStatus('ready', 'Disconnected');
+            document.getElementById('connectBtnText').textContent = 'Start Call';
+            connectBtn.classList.remove('btn-danger');
+            connectBtn.classList.add('btn-primary');
+            muteBtn.classList.add('hidden');
+            document.getElementById('connectionInfo').classList.add('hidden');
+            log('Disconnected');
+        }
+
+        // Mute
+        muteBtn.onclick = function() {
+            if (!room) return;
+            muted = !muted;
+            room.localParticipant.setMicrophoneEnabled(!muted);
+            document.getElementById('muteIcon').textContent = muted ? '🔇' : '🔊';
+            document.getElementById('muteBtnText').textContent = muted ? 'Unmute' : 'Mute';
+            log(muted ? 'Muted' : 'Unmuted');
+        };
+
+        function updateCount() {
+            if (room) {
+                document.getElementById('infoParticipants').textContent = room.remoteParticipants.size + 1;
+            }
+        }
+
+        // Init
+        log('Initializing...');
+        if (LK) {
+            checkBackend();
+        }
+    </script>
+</body>
+</html>

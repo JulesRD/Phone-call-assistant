@@ -2,15 +2,31 @@ import json
 import logging
 import uuid
 from datetime import datetime
-from typing import List
+from typing import List, Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPException
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .database import get_db, engine
 from .models import Base, CallSession, Log
 from .schemas import Session as SessionSchema, Log as LogSchema
+
+# Import LiveKit utilities
+try:
+    from .livekit_utils import (
+        LiveKitTokenGenerator,
+        LiveKitRoomManager,
+        generate_room_name,
+        generate_participant_identity
+    )
+    from .config import get_config
+    LIVEKIT_AVAILABLE = True
+except ImportError as e:
+    logging.warning(f"LiveKit utilities not available: {e}")
+    LIVEKIT_AVAILABLE = False
 
 # Try to import local AI modules. If they fail (e.g. missing models), we'll handle it gracefully.
 try:
@@ -32,7 +48,9 @@ from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="Phone Call Assistant", version="3.0")
 
+# Mount static files at both /dashboard and /static
 app.mount("/dashboard", StaticFiles(directory="static", html=True), name="dashboard")
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.add_middleware(
 
@@ -156,3 +174,232 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
         print(f"Error in websocket: {e}")
         logging.error(e)
         await websocket.close()
+
+
+# =============================================================================
+# LiveKit API Endpoints
+# =============================================================================
+
+class TokenRequest(BaseModel):
+    """Request body for token generation."""
+    room_name: Optional[str] = None
+    identity: Optional[str] = None
+    name: Optional[str] = None
+    is_agent: bool = False
+
+
+class TokenResponse(BaseModel):
+    """Response containing access token and connection info."""
+    token: str
+    room_name: str
+    identity: str
+    livekit_url: str
+
+
+class RoomResponse(BaseModel):
+    """Response containing room information."""
+    name: str
+    sid: str
+    num_participants: int
+    creation_time: int
+
+
+@app.get("/livekit/status")
+async def livekit_status():
+    """Check if LiveKit is configured and available."""
+    if not LIVEKIT_AVAILABLE:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "available": False,
+                "message": "LiveKit SDK not installed. Run: pip install livekit livekit-api"
+            }
+        )
+    
+    try:
+        config = get_config()
+        if not config.livekit.is_configured:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "available": False,
+                    "message": "LiveKit not configured. Set LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET environment variables."
+                }
+            )
+        
+        return {
+            "available": True,
+            "livekit_url": config.livekit.url,
+            "message": "LiveKit is configured and ready"
+        }
+    except Exception as e:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "available": False,
+                "message": f"LiveKit configuration error: {str(e)}"
+            }
+        )
+
+
+@app.post("/livekit/token", response_model=TokenResponse)
+async def generate_livekit_token(request: TokenRequest):
+    """Generate a LiveKit access token for joining a room.
+    
+    This endpoint generates JWT tokens for participants to join LiveKit rooms.
+    Use this to authenticate web clients before connecting to WebRTC calls.
+    """
+    if not LIVEKIT_AVAILABLE:
+        raise HTTPException(
+            status_code=503,
+            detail="LiveKit is not available. Install with: pip install livekit livekit-api"
+        )
+    
+    try:
+        config = get_config()
+        if not config.livekit.is_configured:
+            raise HTTPException(
+                status_code=503,
+                detail="LiveKit not configured. Set environment variables."
+            )
+        
+        # Generate or use provided values
+        room_name = request.room_name or generate_room_name()
+        identity = request.identity or generate_participant_identity()
+        
+        # Create token generator
+        generator = LiveKitTokenGenerator(config.livekit)
+        
+        # Generate appropriate token
+        if request.is_agent:
+            token = generator.generate_agent_token(room_name, identity)
+        else:
+            token = generator.generate_caller_token(
+                room_name,
+                identity,
+                name=request.name
+            )
+        
+        return TokenResponse(
+            token=token,
+            room_name=room_name,
+            identity=identity,
+            livekit_url=config.livekit.url
+        )
+        
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logging.error(f"Token generation error: {e}")
+        raise HTTPException(status_code=500, detail=f"Token generation failed: {str(e)}")
+
+
+@app.get("/livekit/rooms", response_model=List[RoomResponse])
+async def list_livekit_rooms():
+    """List all active LiveKit rooms."""
+    if not LIVEKIT_AVAILABLE:
+        raise HTTPException(status_code=503, detail="LiveKit not available")
+    
+    try:
+        config = get_config()
+        if not config.livekit.is_configured:
+            raise HTTPException(status_code=503, detail="LiveKit not configured")
+        
+        manager = LiveKitRoomManager(config.livekit)
+        rooms = await manager.list_rooms()
+        await manager.close()
+        
+        return [
+            RoomResponse(
+                name=room.name,
+                sid=room.sid,
+                num_participants=room.num_participants,
+                creation_time=room.creation_time
+            )
+            for room in rooms
+        ]
+        
+    except Exception as e:
+        logging.error(f"Error listing rooms: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/livekit/rooms/{room_name}", response_model=RoomResponse)
+async def create_livekit_room(room_name: str):
+    """Create a new LiveKit room."""
+    if not LIVEKIT_AVAILABLE:
+        raise HTTPException(status_code=503, detail="LiveKit not available")
+    
+    try:
+        config = get_config()
+        if not config.livekit.is_configured:
+            raise HTTPException(status_code=503, detail="LiveKit not configured")
+        
+        manager = LiveKitRoomManager(config.livekit)
+        room = await manager.create_room(room_name)
+        await manager.close()
+        
+        return RoomResponse(
+            name=room.name,
+            sid=room.sid,
+            num_participants=room.num_participants,
+            creation_time=room.creation_time
+        )
+        
+    except Exception as e:
+        logging.error(f"Error creating room: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/livekit/rooms/{room_name}")
+async def delete_livekit_room(room_name: str):
+    """Delete a LiveKit room."""
+    if not LIVEKIT_AVAILABLE:
+        raise HTTPException(status_code=503, detail="LiveKit not available")
+    
+    try:
+        config = get_config()
+        if not config.livekit.is_configured:
+            raise HTTPException(status_code=503, detail="LiveKit not configured")
+        
+        manager = LiveKitRoomManager(config.livekit)
+        await manager.delete_room(room_name)
+        await manager.close()
+        
+        return {"message": f"Room '{room_name}' deleted successfully"}
+        
+    except Exception as e:
+        logging.error(f"Error deleting room: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/livekit/rooms/{room_name}/participants")
+async def list_room_participants(room_name: str):
+    """List participants in a LiveKit room."""
+    if not LIVEKIT_AVAILABLE:
+        raise HTTPException(status_code=503, detail="LiveKit not available")
+    
+    try:
+        config = get_config()
+        if not config.livekit.is_configured:
+            raise HTTPException(status_code=503, detail="LiveKit not configured")
+        
+        manager = LiveKitRoomManager(config.livekit)
+        participants = await manager.list_participants(room_name)
+        await manager.close()
+        
+        return [
+            {
+                "sid": p.sid,
+                "identity": p.identity,
+                "name": p.name,
+                "state": p.state,
+                "is_publisher": p.is_publisher,
+                "joined_at": p.joined_at
+            }
+            for p in participants
+        ]
+        
+    except Exception as e:
+        logging.error(f"Error listing participants: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

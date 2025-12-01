@@ -1,80 +1,354 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Phone Assistant Dashboard</title>
+    <title>Phone Assistant - Dashboard</title>
     <style>
-        body { font-family: sans-serif; margin: 20px; }
-        table { border-collapse: collapse; width: 100%; margin-top: 20px; }
-        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-        th { background-color: #f2f2f2; }
-        .container { display: flex; gap: 20px; }
-        .list { flex: 1; }
-        .details { flex: 1; border-left: 1px solid #ccc; padding-left: 20px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+        .header-actions { display: flex; gap: 12px; }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+        .btn-primary { background: white; color: #4f46e5; }
+        .btn-secondary { background: rgba(255,255,255,0.2); color: white; }
+        .btn:hover { opacity: 0.9; }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px 40px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .card-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .card-header h2 { font-size: 1.1rem; color: #1f2937; }
+        .card-body { padding: 0; }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            padding: 20px 40px;
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .stat-item {
+            text-align: center;
+            padding: 16px;
+            background: #f9fafb;
+            border-radius: 8px;
+        }
+        .stat-value { font-size: 2rem; font-weight: 700; color: #4f46e5; }
+        .stat-label { font-size: 0.85rem; color: #6b7280; margin-top: 4px; }
+        
+        .session-list { max-height: 500px; overflow-y: auto; }
+        .session-item {
+            padding: 16px 20px;
+            border-bottom: 1px solid #f3f4f6;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .session-item:hover { background: #f9fafb; }
+        .session-item.active { background: #eef2ff; border-left: 3px solid #4f46e5; }
+        .session-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .session-id { font-weight: 600; color: #1f2937; font-family: monospace; }
+        .session-time { font-size: 0.85rem; color: #6b7280; }
+        .session-client { font-size: 0.85rem; color: #9ca3af; }
+        .session-badge {
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+        .badge-livekit { background: #dcfce7; color: #166534; }
+        .badge-websocket { background: #e0e7ff; color: #3730a3; }
+        
+        .transcript {
+            padding: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .transcript-empty {
+            color: #9ca3af;
+            text-align: center;
+            padding: 40px;
+        }
+        .message {
+            margin-bottom: 16px;
+            display: flex;
+            gap: 12px;
+        }
+        .message-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+        .avatar-user { background: #dbeafe; }
+        .avatar-agent { background: #dcfce7; }
+        .avatar-system { background: #f3f4f6; }
+        .message-content { flex: 1; }
+        .message-role {
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .role-user { color: #2563eb; }
+        .role-agent { color: #16a34a; }
+        .role-system { color: #6b7280; }
+        .message-text {
+            background: #f9fafb;
+            padding: 12px 16px;
+            border-radius: 12px;
+            line-height: 1.5;
+        }
+        .message-time {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            margin-top: 4px;
+        }
+        
+        .refresh-btn {
+            background: none;
+            border: 1px solid #e5e7eb;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            color: #6b7280;
+        }
+        .refresh-btn:hover { background: #f9fafb; }
+        
+        @media (max-width: 1024px) {
+            .container { grid-template-columns: 1fr; }
+            .stats { grid-template-columns: repeat(3, 1fr); }
+        }
     </style>
 </head>
 <body>
-    <h1>Call Supervision Dashboard</h1>
-    <div class="container">
-        <div class="list">
-            <h2>Recent Sessions</h2>
-            <button onclick="fetchSessions()">Refresh</button>
-            <table id="sessionsTable">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Start Time</th>
-                        <th>Client</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
-        </div>
-        <div class="details">
-            <h2>Session Transcript</h2>
-            <div id="transcript">Select a session to view transcript.</div>
+    <div class="header">
+        <h1>📞 Phone Assistant Dashboard</h1>
+        <div class="header-actions">
+            <a href="/static/livekit.html" class="btn btn-primary">🎤 Nouvelle Conversation</a>
+            <button class="btn btn-secondary" onclick="fetchSessions()">🔄 Actualiser</button>
         </div>
     </div>
-
+    
+    <div class="stats">
+        <div class="stat-item">
+            <div class="stat-value" id="totalSessions">-</div>
+            <div class="stat-label">Sessions Totales</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="todaySessions">-</div>
+            <div class="stat-label">Aujourd'hui</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="avgMessages">-</div>
+            <div class="stat-label">Messages/Session</div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <h2>📋 Sessions Récentes</h2>
+                <button class="refresh-btn" onclick="fetchSessions()">Actualiser</button>
+            </div>
+            <div class="card-body">
+                <div class="session-list" id="sessionList">
+                    <div class="transcript-empty">Chargement...</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h2>💬 Transcription</h2>
+                <span id="sessionTitle" style="font-size: 0.85rem; color: #6b7280;"></span>
+            </div>
+            <div class="card-body">
+                <div class="transcript" id="transcript">
+                    <div class="transcript-empty">Sélectionnez une session pour voir la transcription</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
     <script>
+        let allSessions = [];
+        let selectedSessionId = null;
+        
         async function fetchSessions() {
-            const res = await fetch('/sessions');
-            const sessions = await res.json();
-            const tbody = document.querySelector('#sessionsTable tbody');
-            tbody.innerHTML = '';
-            sessions.forEach(s => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td>${s.id.substring(0, 8)}...</td>
-                    <td>${new Date(s.start_time).toLocaleString()}</td>
-                    <td>${s.client_id || 'N/A'}</td>
-                    <td><button onclick="viewSession('${s.id}')">View</button></td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        async function viewSession(id) {
-            const res = await fetch(`/sessions/${id}`);
-            const session = await res.json();
-            const div = document.getElementById('transcript');
-            div.innerHTML = `<h3>Session ${id}</h3>`;
-            if (session.logs && session.logs.length > 0) {
-                const ul = document.createElement('ul');
-                session.logs.forEach(log => {
-                    const li = document.createElement('li');
-                    li.innerHTML = `<strong>${log.role}</strong> (${new Date(log.timestamp).toLocaleTimeString()}): ${log.content}`;
-                    ul.appendChild(li);
-                });
-                div.appendChild(ul);
-            } else {
-                div.innerHTML += '<p>No logs found.</p>';
+            try {
+                const res = await fetch('/sessions');
+                allSessions = await res.json();
+                renderSessions();
+                updateStats();
+            } catch (e) {
+                console.error('Error fetching sessions:', e);
+                document.getElementById('sessionList').innerHTML = 
+                    '<div class="transcript-empty">Erreur de chargement</div>';
             }
         }
-
+        
+        function renderSessions() {
+            const container = document.getElementById('sessionList');
+            
+            if (allSessions.length === 0) {
+                container.innerHTML = '<div class="transcript-empty">Aucune session</div>';
+                return;
+            }
+            
+            container.innerHTML = allSessions.map(s => {
+                const isLiveKit = s.client_id && (s.client_id.startsWith('user-') || s.client_id.includes('livekit'));
+                const badgeClass = isLiveKit ? 'badge-livekit' : 'badge-websocket';
+                const badgeText = isLiveKit ? 'LiveKit' : 'WebSocket';
+                const isActive = s.id === selectedSessionId;
+                
+                return `
+                    <div class="session-item ${isActive ? 'active' : ''}" onclick="viewSession('${s.id}')">
+                        <div class="session-header">
+                            <span class="session-id">${s.id.substring(0, 8)}...</span>
+                            <span class="session-badge ${badgeClass}">${badgeText}</span>
+                        </div>
+                        <div class="session-time">🕐 ${formatDate(s.start_time)}</div>
+                        <div class="session-client">👤 ${s.client_id || 'Anonyme'}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function updateStats() {
+            document.getElementById('totalSessions').textContent = allSessions.length;
+            
+            // Count today's sessions
+            const today = new Date().toDateString();
+            const todayCount = allSessions.filter(s => 
+                new Date(s.start_time).toDateString() === today
+            ).length;
+            document.getElementById('todaySessions').textContent = todayCount;
+            
+            // Calculate average messages (will update after viewing sessions)
+            document.getElementById('avgMessages').textContent = '-';
+        }
+        
+        async function viewSession(id) {
+            selectedSessionId = id;
+            renderSessions();
+            
+            try {
+                const res = await fetch(`/sessions/${id}`);
+                const session = await res.json();
+                
+                document.getElementById('sessionTitle').textContent = 
+                    `Session ${id.substring(0, 8)}...`;
+                
+                const container = document.getElementById('transcript');
+                
+                if (!session.logs || session.logs.length === 0) {
+                    container.innerHTML = '<div class="transcript-empty">Aucun message dans cette session</div>';
+                    return;
+                }
+                
+                container.innerHTML = session.logs.map(log => {
+                    const roleClass = `role-${log.role}`;
+                    const avatarClass = `avatar-${log.role}`;
+                    const emoji = log.role === 'user' ? '👤' : log.role === 'agent' ? '🤖' : 'ℹ️';
+                    const roleName = log.role === 'user' ? 'Utilisateur' : log.role === 'agent' ? 'Assistant' : 'Système';
+                    
+                    return `
+                        <div class="message">
+                            <div class="message-avatar ${avatarClass}">${emoji}</div>
+                            <div class="message-content">
+                                <div class="message-role ${roleClass}">${roleName}</div>
+                                <div class="message-text">${escapeHtml(log.content)}</div>
+                                <div class="message-time">${formatTime(log.timestamp)}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                
+            } catch (e) {
+                console.error('Error fetching session:', e);
+                document.getElementById('transcript').innerHTML = 
+                    '<div class="transcript-empty">Erreur de chargement</div>';
+            }
+        }
+        
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleString('fr-FR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+        
+        function formatTime(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleTimeString('fr-FR', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Initial load
         fetchSessions();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(fetchSessions, 30000);
     </script>
 </body>
 </html>

@@ -8,6 +8,8 @@ __pycache__/
 .DS_Store
 .idea/
 src/models/
+models/
+*.db
 
 # Distribution / packaging
 .Python
