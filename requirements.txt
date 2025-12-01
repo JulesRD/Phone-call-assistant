@@ -1,0 +1,7 @@
+soundfile
+vosk
+gpt4all
+pydub
+pyttsx3
+websockets
+transformers
