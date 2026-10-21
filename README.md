@@ -2,6 +2,14 @@
 
 Ce projet implémente un assistant téléphonique en temps réel, intégrant la reconnaissance vocale (ASR), un modèle de langage (LLM) et la synthèse vocale (TTS). Il dispose d'un backend FastAPI pour l'orchestration, le stockage des données et une interface de supervision.
 
+> **En bref** — Assistant vocal temps réel **100 % local** : la voix de l'appelant est transcrite, comprise par un LLM et la réponse est lue à voix haute, sans aucune API cloud pour l'IA.
+>
+> - **ASR** : Vosk (modèle français) · **LLM** : Llama 3.2 3B via Ollama · **TTS** : pyttsx3 / gTTS
+> - **Backend FastAPI** : orchestration, stockage des sessions, dashboard de supervision des conversations en direct
+> - **Appels WebRTC** via LiveKit : agent Python, accès aux rooms par token, client web
+>
+> *Projet académique EPITA en équipe (2025) · Python, FastAPI, Ollama, Vosk, LiveKit*
+
 ## Prérequis
 
 Assurez-vous d'avoir les outils suivants installés sur votre système :
